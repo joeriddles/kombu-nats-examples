@@ -1,0 +1,4 @@
+# The NATS JetStream transport is unreleased, so install kombu from the PR
+# branch (celery/kombu#2541) rather than PyPI.
+kombu @ git+https://github.com/maxyloon/kombu.git@nats
+nats-py>=2.6.0

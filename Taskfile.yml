@@ -1,0 +1,65 @@
+version: '3'
+
+# Examples from the Kombu user guide, ported to the NATS JetStream transport
+# added in https://github.com/celery/kombu/pull/2541.
+#
+# One task per example, which runs that example end to end. To add an example:
+# create a directory, add a task named after it below, and add it to `run`.
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list
+    silent: true
+
+  venv:
+    desc: Create the virtualenv and install dependencies
+    status:
+      - test -d .venv
+    cmds:
+      - python3 -m venv .venv
+      - .venv/bin/pip install --quiet --requirement requirements.txt
+
+  run:
+    desc: Run every example (needs a NATS server with JetStream)
+    cmds:
+      - task: hello-world
+      - task: task-queue
+      - task: delayed-delivery
+
+  hello-world:
+    desc: Publish a helloworld message and consume it back
+    deps: [venv]
+    dir: ./hello-world
+    cmds:
+      - ../.venv/bin/python hello_publisher.py
+      - ../.venv/bin/python hello_consumer.py
+
+  task-queue:
+    desc: Send a task to a priority queue and run a worker to process it
+    deps: [venv]
+    dir: ./task-queue
+    cmds:
+      - ../.venv/bin/python -m simple_task_queue.client
+      # The worker blocks forever, so give it long enough to drain the queue
+      # and then stop it.
+      - defer: pkill -f simple_task_queue.worker || true
+      - timeout 15 ../.venv/bin/python -m simple_task_queue.worker || true
+
+  delayed-delivery:
+    desc: Publish a message with a TTL and watch the broker expire it
+    deps: [venv]
+    dir: ./delayed-delivery
+    cmds:
+      - ../.venv/bin/python delayed_infra.py
+
+  server:
+    desc: Run a local NATS server with JetStream enabled
+    cmds:
+      - nats-server -js
+
+  clean:
+    desc: Remove the virtualenv
+    cmds:
+      - rm -rf .venv
